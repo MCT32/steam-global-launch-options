@@ -1,5 +1,6 @@
 import { definePlugin, Field, TextField, IconsModule } from '@steambrew/client';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
+import { usePluginConfig } from 'millennium';
 
 // JSX namespace declaration for JSX factory
 declare global {
@@ -92,7 +93,7 @@ interface ParsedLaunchOptions {
  * - Pre-command: Environment variables, wrappers (e.g., MANGOHUD=1, gamemoderun)
  * - %command%: Placeholder for game executable (should appear only once)
  * - Post-command: Game arguments (e.g., -novid, -windowed)
- * 
+ *
  * @param options - Raw launch options string
  * @returns Parsed launch options structure
  */
@@ -137,7 +138,7 @@ function parseLaunchOptions(options: string): ParsedLaunchOptions {
  * Intelligently merges original app launch options with global launch options
  * Ensures proper ordering and prevents duplicate %command% placeholders
  * Removes duplicate environment variables and arguments
- * 
+ *
  * @param originalOptions - Current launch options for the app
  * @param globalOptions - Global launch options to apply
  * @returns Merged launch options string
@@ -207,7 +208,7 @@ function injectLaunchHooks() {
 	if (window.SteamClient?.Apps?.RegisterForGameActionEnd) {
 		window.SteamClient.Apps.RegisterForGameActionEnd(() => {
 			// Check if we have any pending restores to clean up
-			
+
 			for (const [appId, restore] of pendingRestores.entries()) {
 				// Restore immediately on game launch end
 				try {
@@ -335,10 +336,10 @@ function injectLaunchHooks() {
  * Settings component for the in-steam config UI
  */
 const SingleSetting = (props: { name: keyof PluginConfig; type: string; label: string; description: string; }) => {
-	const [textValue, setTextValue] = useState('');
+	const [textValue, setTextValue] = usePluginConfig(props.name);
 
 	const saveConfig = () => {
-		localStorage.setItem("global_launch_options.config", JSON.stringify(pluginConfig));
+		// localStorage.setItem("global_launch_options.config", JSON.stringify(pluginConfig));
 		plugin.log('Configuration saved:', pluginConfig);
 	};
 
@@ -351,14 +352,14 @@ const SingleSetting = (props: { name: keyof PluginConfig; type: string; label: s
 	if (props.type === "text") {
 		return (
 			<Field label={props.label} description={props.description} bottomSeparator="standard" focusable>
-				<TextField 
-					value={textValue} 
-					onChange={(e: React.ChangeEvent<HTMLInputElement>) => { 
+				<TextField
+					value={textValue}
+					onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
 						const value = e.currentTarget.value;
 						setTextValue(value);
-						pluginConfig[props.name] = value; 
-						saveConfig(); 
-					}} 
+						pluginConfig[props.name] = value;
+						// saveConfig();
+					}}
 				/>
 			</Field>
 		);
@@ -385,17 +386,17 @@ const SettingsContent = () => {
 				}
 			`}</style>
 			<div className="global-launch-options-settings">
-				<SingleSetting 
-					name="globalLaunchOptions" 
-					type="text" 
-					label="Global Launch Options" 
-					description="Launch options to apply to all games (e.g., MANGOHUD=1 %command%). Use %command% as placeholder for the game executable." 
+				<SingleSetting
+					name="globalLaunchOptions"
+					type="text"
+					label="Global Launch Options"
+					description="Launch options to apply to all games (e.g., MANGOHUD=1 %command%). Use %command% as placeholder for the game executable."
 				/>
-				<SingleSetting 
-					name="excludedGameIds" 
-					type="text" 
-					label="Excluded Game IDs" 
-					description="Comma-separated list of Steam App IDs to exclude from global launch options (e.g., 570,730,440)" 
+				<SingleSetting
+					name="excludedGameIds"
+					type="text"
+					label="Excluded Game IDs"
+					description="Comma-separated list of Steam App IDs to exclude from global launch options (e.g., 570,730,440)"
 				/>
 			</div>
 		</>
@@ -408,15 +409,22 @@ const SettingsContent = () => {
  */
 export default definePlugin(() => {
 	plugin.log('Global Launch Options plugin initializing...');
-	
+
 	// Load configuration from localStorage
-	const storedConfig = JSON.parse(localStorage.getItem("global_launch_options.config") || "{}");
+	// const storedConfig = JSON.parse(localStorage.getItem("global_launch_options.config") || "{}");
+	// Load configuration from configuration API'
+	const [globalLaunchOptions, _setGlobalLaunchOptions] = usePluginConfig('globalLaunchOptions');
+	const [excludedGameIds, _setExcludedGameIds] = usePluginConfig('excludedGameIDs');
+	const storedConfig = {
+		globalLaunchOptions,
+		excludedGameIds,
+	};
 	pluginConfig = { ...pluginConfig, ...storedConfig };
 	plugin.log('Loaded config:', pluginConfig);
-	
+
 	// Inject hooks on plugin load
 	setTimeout(injectLaunchHooks, 500);
-	
+
 	plugin.log('Plugin initialization complete');
 
 	return {
